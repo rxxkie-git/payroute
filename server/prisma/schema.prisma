@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("MERCHANT") // ADMIN, MERCHANT
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Merchant {
+  id            String   @id @default(uuid())
+  name          String
+  email         String   @unique
+  apiKey        String   @unique
+  webhookSecret String?
+  status        String   @default("ACTIVE")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  payments     Payment[]
+  routingRules RoutingRule[]
+}
+
+model Payment {
+  id                    String   @id @default(uuid())
+  merchantId            String
+  amount                Int
+  currency              String
+  status                String   @default("CREATED")
+  providerId            String?
+  providerTransactionId String?
+  idempotencyKey        String
+  failureReason         String?
+  metadata              String? // JSON stringified for sqlite compatibility
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  merchant Merchant @relation(fields: [merchantId], references: [id])
+  attempts PaymentAttempt[]
+  refunds  Refund[]
+  webhooks WebhookEvent[]
+
+  @@unique([merchantId, idempotencyKey])
+}
+
+model PaymentAttempt {
+  id              String    @id @default(uuid())
+  paymentId       String
+  providerId      String
+  attemptNumber   Int
+  status          String    @default("PENDING")
+  responseCode    String?
+  responseMessage String?
+  latency         Int?
+  startedAt       DateTime  @default(now())
+  completedAt     DateTime?
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+}
+
+model PaymentProvider {
+  id             String   @id @default(uuid())
+  name           String
+  code           String   @unique
+  enabled        Boolean  @default(true)
+  priority       Int      @default(0)
+  successRate    Float    @default(100.0)
+  averageLatency Int      @default(0)
+  failureRate    Float    @default(0.0)
+  healthStatus   String   @default("HEALTHY")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model RoutingRule {
+  id         String   @id @default(uuid())
+  merchantId String
+  providerId String
+  priority   Int
+  enabled    Boolean  @default(true)
+  conditions String? // JSON stringified
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  merchant Merchant @relation(fields: [merchantId], references: [id])
+}
+
+model Refund {
+  id               String   @id @default(uuid())
+  paymentId        String
+  amount           Int
+  status           String   @default("PENDING")
+  reason           String?
+  providerRefundId String?
+  createdAt        DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+}
+
+model WebhookEvent {
+  id          String    @id @default(uuid())
+  providerId  String
+  paymentId   String
+  eventType   String
+  payload     String    // JSON stringified
+  processed   Boolean   @default(false)
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  merchantId String?
+  action     String
+  entityType String
+  entityId   String
+  metadata   String?  // JSON stringified
+  createdAt  DateTime @default(now())
+}

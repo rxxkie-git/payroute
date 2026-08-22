@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: payroute
+      POSTGRES_PASSWORD: payroute_password
+      POSTGRES_DB: payroute
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  server:
+    build:
+      context: ./server
+      dockerfile: ../docker/server.Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=postgresql://payroute:payroute_password@postgres:5432/payroute?schema=public
+      - JWT_SECRET=super_secret_jwt_key
+      - PORT=3000
+    depends_on:
+      - postgres
+
+  client:
+    build:
+      context: ./client
+      dockerfile: ../docker/client.Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:3000/api/v1
+
+volumes:
+  postgres_data:
