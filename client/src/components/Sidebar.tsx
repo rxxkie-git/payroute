@@ -18,7 +18,10 @@ export const Sidebar = () => {
   return (
     <div className="w-64 bg-white border-r border-gray-200 flex flex-col">
       <div className="p-6">
-        <h1 className="text-2xl font-bold text-indigo-600">PayRoute</h1>
+        <div className="flex items-center gap-2">
+          <img src="https://img.icons8.com/?size=100&id=42252&format=png&color=000000" alt="PayRoute Logo" className="w-8 h-8" />
+          <h1 className="text-2xl font-bold text-indigo-600">PayRoute</h1>
+        </div>
         <p className="text-xs text-gray-500 mt-1">Payment Orchestration</p>
       </div>
       <nav className="flex-1 px-4 space-y-2">

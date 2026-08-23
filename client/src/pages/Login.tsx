@@ -22,7 +22,10 @@ export const Login = () => {
   return (
     <div className="flex h-screen items-center justify-center bg-gray-50">
       <div className="w-full max-w-md p-8 bg-white rounded-lg shadow-sm border border-gray-200">
-        <h1 className="text-3xl font-bold text-center text-indigo-600 mb-2">PayRoute</h1>
+        <div className="flex flex-col items-center mb-2">
+          <img src="https://img.icons8.com/?size=100&id=42252&format=png&color=000000" alt="PayRoute Logo" className="w-12 h-12 mb-2" />
+          <h1 className="text-3xl font-bold text-center text-indigo-600">PayRoute</h1>
+        </div>
         <p className="text-center text-gray-500 mb-8">Sign in to your merchant dashboard</p>
         
         {error && <div className="mb-4 p-3 bg-red-50 text-red-700 text-sm rounded-md">{error}</div>}
