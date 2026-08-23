@@ -1,7 +1,6 @@
-import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LayoutDashboard, CreditCard, Server, GitMerge, Settings, LogOut, Terminal } from 'lucide-react';
+import { LayoutDashboard, CreditCard, Server, GitMerge, LogOut, Terminal } from 'lucide-react';
 import clsx from 'clsx';
 
 export const Sidebar = () => {

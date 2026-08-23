@@ -10,7 +10,7 @@ export class WebhookController {
 
   handleProviderWebhook = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const providerId = req.params.provider;
+      const providerId = req.params.provider as string;
       const payload = req.body;
       
       // basic validation (in reality we would verify signature)

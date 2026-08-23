@@ -19,7 +19,8 @@ export class PaymentOrchestrator {
           merchantId,
           idempotencyKey
         }
-      }
+      },
+      include: { attempts: true }
     });
 
     if (existing) {
@@ -147,7 +148,8 @@ export class PaymentOrchestrator {
         providerId,
         providerTransactionId,
         failureReason
-      }
+      },
+      include: { attempts: true }
     });
   }
 }

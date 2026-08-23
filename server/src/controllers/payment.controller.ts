@@ -33,7 +33,8 @@ export class PaymentController {
         paymentId: result.id,
         status: result.status,
         provider: result.providerId,
-        failureReason: result.failureReason
+        failureReason: result.failureReason,
+        attempts: (result as any).attempts
       });
     } catch (error) {
       next(error);
@@ -43,7 +44,7 @@ export class PaymentController {
   getPayment = async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
       const merchantId = req.user?.merchantId;
-      const paymentId = req.params.id;
+      const paymentId = req.params.id as string;
 
       const payment = await prisma.payment.findFirst({
         where: { id: paymentId, merchantId },
@@ -78,7 +79,7 @@ export class PaymentController {
   refundPayment = async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
       const merchantId = req.user?.merchantId;
-      const paymentId = req.params.id;
+      const paymentId = req.params.id as string;
       const { amount, reason } = req.body;
       
       if (!merchantId) throw new BadRequestError('Merchant ID missing');

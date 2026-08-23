@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import api from '../api';
-import { useAuth } from '../context/AuthContext';
-
+import { CheckCircle, XCircle, Clock, Server } from 'lucide-react';
 export const Sandbox = () => {
   const [amount, setAmount] = useState(1499);
   const [currency, setCurrency] = useState('USD');
@@ -9,7 +8,6 @@ export const Sandbox = () => {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   
-  const { user } = useAuth();
 
   const handleSimulate = async () => {
     setLoading(true);
@@ -71,11 +69,71 @@ export const Sandbox = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 flex flex-col">
-          <h3 className="text-lg font-bold text-gray-900 mb-4">API Response</h3>
-          <div className="flex-1 bg-gray-900 text-green-400 p-4 rounded-md overflow-auto font-mono text-sm">
-            {result ? JSON.stringify(result, null, 2) : 'Waiting for request...'}
-          </div>
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 flex flex-col max-h-[800px] overflow-y-auto">
+          <h3 className="text-lg font-bold text-gray-900 mb-4">Orchestration Results</h3>
+          {result ? (
+            <div className="flex-1 flex flex-col gap-4">
+              <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="font-semibold text-gray-700">Payment Status:</span>
+                  <span className={`px-3 py-1 rounded-full text-sm font-medium ${
+                    result.status === 'SUCCESS' ? 'bg-green-100 text-green-700' : 
+                    result.status === 'DECLINED' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'
+                  }`}>
+                    {result.status || 'UNKNOWN'}
+                  </span>
+                </div>
+                
+                {result.attempts && result.attempts.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-semibold text-gray-600 mb-3">Routing Timeline</h4>
+                    <div className="space-y-4 ml-2 border-l-2 border-indigo-100 pl-4">
+                      {result.attempts.map((attempt: any, index: number) => (
+                        <div key={index} className="relative">
+                          <div className={`absolute -left-[21px] top-1.5 w-3 h-3 rounded-full border-2 border-white ${
+                            attempt.status === 'SUCCESS' ? 'bg-green-500' : 'bg-red-500'
+                          }`} />
+                          <div className="bg-white border border-gray-100 shadow-sm rounded-lg p-3">
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-2">
+                                <Server className="w-4 h-4 text-gray-400" />
+                                <span className="font-bold text-gray-900 uppercase text-sm">{attempt.providerId}</span>
+                              </div>
+                              <span className="text-xs text-gray-500 flex items-center gap-1">
+                                <Clock className="w-3 h-3" />
+                                {attempt.latency}ms
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 text-sm">
+                              {attempt.status === 'SUCCESS' ? (
+                                <CheckCircle className="w-4 h-4 text-green-500" />
+                              ) : (
+                                <XCircle className="w-4 h-4 text-red-500" />
+                              )}
+                              <span className={`font-medium ${attempt.status === 'SUCCESS' ? 'text-green-700' : 'text-red-700'}`}>
+                                {attempt.responseMessage || attempt.status}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              
+              <div className="mt-4">
+                <h4 className="text-sm font-semibold text-gray-600 mb-2">Raw JSON Response</h4>
+                <div className="bg-gray-900 text-green-400 p-4 rounded-md overflow-auto font-mono text-xs max-h-64">
+                  <pre>{JSON.stringify(result, null, 2)}</pre>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 bg-gray-50 rounded-lg flex items-center justify-center text-gray-500 border border-dashed border-gray-300 min-h-[300px]">
+              Run a simulation to see the orchestration flow
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 import api from '../api';
 import { CreditCard, CheckCircle, XCircle, Activity } from 'lucide-react';
 import { format } from 'date-fns';
