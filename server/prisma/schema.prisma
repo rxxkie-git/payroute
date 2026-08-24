@@ -3,8 +3,55 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MERCHANT
+}
+
+enum MerchantStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum PaymentStatus {
+  CREATED
+  PROCESSING
+  SUCCESS
+  FAILED
+  DECLINED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum AttemptStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  DECLINED
+  TIMEOUT
+}
+
+enum ProviderHealth {
+  HEALTHY
+  DEGRADED
+  DOWN
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum CircuitState {
+  CLOSED
+  OPEN
+  HALF_OPEN
 }
 
 model User {
@@ -12,74 +59,108 @@ model User {
   name         String
   email        String   @unique
   passwordHash String
-  role         String   @default("MERCHANT") // ADMIN, MERCHANT
+  role         Role     @default(MERCHANT)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
 
 model Merchant {
-  id            String   @id @default(uuid())
+  id            String         @id @default(uuid())
   name          String
-  email         String   @unique
-  apiKey        String   @unique
+  email         String         @unique
   webhookSecret String?
-  status        String   @default("ACTIVE")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  status        MerchantStatus @default(ACTIVE)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   payments     Payment[]
   routingRules RoutingRule[]
+  apiKeys      APIKey[]
+  idempotencyRecords IdempotencyRecord[]
+}
+
+model APIKey {
+  id           String   @id @default(uuid())
+  merchantId   String
+  keyHash      String   @unique
+  hint         String   // E.g. "sk_live_...1234"
+  revoked      Boolean  @default(false)
+  lastUsedAt   DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+}
+
+model IdempotencyRecord {
+  id             String   @id @default(uuid())
+  merchantId     String
+  idempotencyKey String
+  lockedAt       DateTime?
+  responseCode   Int?
+  responseBody   Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@unique([merchantId, idempotencyKey])
 }
 
 model Payment {
-  id                    String   @id @default(uuid())
+  id                    String        @id @default(uuid())
   merchantId            String
   amount                Int
   currency              String
-  status                String   @default("CREATED")
+  status                PaymentStatus @default(CREATED)
   providerId            String?
   providerTransactionId String?
   idempotencyKey        String
   failureReason         String?
-  metadata              String? // JSON stringified for sqlite compatibility
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  metadata              Json?         
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
-  merchant Merchant @relation(fields: [merchantId], references: [id])
+  merchant Merchant         @relation(fields: [merchantId], references: [id], onDelete: Cascade)
   attempts PaymentAttempt[]
   refunds  Refund[]
   webhooks WebhookEvent[]
 
   @@unique([merchantId, idempotencyKey])
+  @@index([status])
+  @@index([createdAt])
 }
 
 model PaymentAttempt {
-  id              String    @id @default(uuid())
+  id              String        @id @default(uuid())
   paymentId       String
   providerId      String
   attemptNumber   Int
-  status          String    @default("PENDING")
+  status          AttemptStatus @default(PENDING)
   responseCode    String?
   responseMessage String?
   latency         Int?
-  startedAt       DateTime  @default(now())
+  startedAt       DateTime      @default(now())
   completedAt     DateTime?
 
-  payment Payment @relation(fields: [paymentId], references: [id])
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  
+  @@index([providerId, status])
 }
 
 model PaymentProvider {
-  id             String   @id @default(uuid())
+  id             String         @id @default(uuid())
   name           String
-  code           String   @unique
-  enabled        Boolean  @default(true)
-  priority       Int      @default(0)
-  successRate    Float    @default(100.0)
-  averageLatency Int      @default(0)
-  failureRate    Float    @default(0.0)
-  healthStatus   String   @default("HEALTHY")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  code           String         @unique
+  enabled        Boolean        @default(true)
+  priority       Int            @default(0)
+  successRate    Float          @default(100.0)
+  averageLatency Int            @default(0)
+  failureRate    Float          @default(0.0)
+  healthStatus   ProviderHealth @default(HEALTHY)
+  circuitState   CircuitState   @default(CLOSED)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 }
 
 model RoutingRule {
@@ -88,36 +169,39 @@ model RoutingRule {
   providerId String
   priority   Int
   enabled    Boolean  @default(true)
-  conditions String? // JSON stringified
+  conditions Json?    
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  merchant Merchant @relation(fields: [merchantId], references: [id])
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
 }
 
 model Refund {
-  id               String   @id @default(uuid())
+  id               String       @id @default(uuid())
   paymentId        String
   amount           Int
-  status           String   @default("PENDING")
+  status           RefundStatus @default(PENDING)
   reason           String?
   providerRefundId String?
-  createdAt        DateTime @default(now())
+  createdAt        DateTime     @default(now())
 
-  payment Payment @relation(fields: [paymentId], references: [id])
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
 }
 
 model WebhookEvent {
-  id          String    @id @default(uuid())
+  id          String   @id @default(uuid())
   providerId  String
   paymentId   String
   eventType   String
-  payload     String    // JSON stringified
-  processed   Boolean   @default(false)
+  payload     Json     
+  processed   Boolean  @default(false)
   processedAt DateTime?
-  createdAt   DateTime  @default(now())
+  createdAt   DateTime @default(now())
 
-  payment Payment @relation(fields: [paymentId], references: [id])
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  
+  @@index([providerId, eventType])
+  @@index([processed])
 }
 
 model AuditLog {
@@ -126,6 +210,9 @@ model AuditLog {
   action     String
   entityType String
   entityId   String
-  metadata   String?  // JSON stringified
+  metadata   Json?    
   createdAt  DateTime @default(now())
+  
+  @@index([entityType, entityId])
+  @@index([createdAt])
 }

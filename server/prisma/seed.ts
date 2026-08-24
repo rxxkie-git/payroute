@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Role, MerchantStatus, PaymentStatus, AttemptStatus, ProviderHealth } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
 
@@ -9,9 +9,9 @@ async function main() {
 
   // 1. Providers
   const providersData = [
-    { name: 'PayFast', code: 'PAYFAST', priority: 1, successRate: 98.4, averageLatency: 320, healthStatus: 'HEALTHY' },
-    { name: 'StripeMock', code: 'STRIPEMOCK', priority: 2, successRate: 99.9, averageLatency: 210, healthStatus: 'HEALTHY' },
-    { name: 'RazorpayMock', code: 'RAZORPAYMOCK', priority: 3, successRate: 97.5, averageLatency: 450, healthStatus: 'HEALTHY' }
+    { name: 'PayFast', code: 'PAYFAST', priority: 1, successRate: 98.4, averageLatency: 320, healthStatus: ProviderHealth.HEALTHY },
+    { name: 'StripeMock', code: 'STRIPEMOCK', priority: 2, successRate: 99.9, averageLatency: 210, healthStatus: ProviderHealth.HEALTHY },
+    { name: 'RazorpayMock', code: 'RAZORPAYMOCK', priority: 3, successRate: 97.5, averageLatency: 450, healthStatus: ProviderHealth.HEALTHY }
   ];
 
   for (const p of providersData) {
@@ -39,7 +39,7 @@ async function main() {
       name: 'Demo Merchant',
       email,
       passwordHash,
-      role: 'MERCHANT'
+      role: Role.MERCHANT
     }
   });
 
@@ -47,8 +47,20 @@ async function main() {
     data: {
       name: 'Demo Business',
       email,
-      apiKey: 'sk_test_' + crypto.randomBytes(24).toString('hex'),
-      webhookSecret: 'whsec_' + crypto.randomBytes(24).toString('hex')
+      webhookSecret: 'whsec_' + crypto.randomBytes(24).toString('hex'),
+      status: MerchantStatus.ACTIVE
+    }
+  });
+
+  const rawKey = 'sk_test_' + crypto.randomBytes(24).toString('hex');
+  const keyHash = crypto.createHash('sha256').update(rawKey).digest('hex');
+  const hint = rawKey.substring(0, 12) + '...';
+
+  await prisma.aPIKey.create({
+    data: {
+      merchantId: merchant.id,
+      keyHash,
+      hint,
     }
   });
 
@@ -66,7 +78,7 @@ async function main() {
   }
 
   // 4. Sample Payments
-  const statuses = ['SUCCESS', 'SUCCESS', 'SUCCESS', 'FAILED', 'DECLINED', 'REFUNDED'];
+  const statuses = [PaymentStatus.SUCCESS, PaymentStatus.SUCCESS, PaymentStatus.SUCCESS, PaymentStatus.FAILED, PaymentStatus.DECLINED, PaymentStatus.REFUNDED];
   for (let i = 0; i < 50; i++) {
     const status = statuses[Math.floor(Math.random() * statuses.length)];
     const provider = providers[Math.floor(Math.random() * providers.length)];
@@ -79,10 +91,15 @@ async function main() {
         currency: 'USD',
         status,
         providerId: provider.code,
-        providerTransactionId: status === 'SUCCESS' || status === 'REFUNDED' ? `txn_${provider.code}_${i}` : null,
+        providerTransactionId: status === PaymentStatus.SUCCESS || status === PaymentStatus.REFUNDED ? `txn_${provider.code}_${i}` : null,
         idempotencyKey: `idem_${crypto.randomBytes(8).toString('hex')}`
       }
     });
+
+    let attemptStatus: AttemptStatus;
+    if (status === PaymentStatus.SUCCESS || status === PaymentStatus.REFUNDED) attemptStatus = AttemptStatus.SUCCESS;
+    else if (status === PaymentStatus.DECLINED) attemptStatus = AttemptStatus.DECLINED;
+    else attemptStatus = AttemptStatus.FAILED;
 
     // Create attempt
     await prisma.paymentAttempt.create({
@@ -90,15 +107,15 @@ async function main() {
         paymentId: payment.id,
         providerId: provider.code,
         attemptNumber: 1,
-        status: status === 'SUCCESS' || status === 'REFUNDED' ? 'SUCCESS' : status,
-        responseCode: status === 'SUCCESS' || status === 'REFUNDED' ? 'APPROVED' : 'ERROR',
+        status: attemptStatus,
+        responseCode: attemptStatus === AttemptStatus.SUCCESS ? 'APPROVED' : 'ERROR',
         latency: Math.floor(Math.random() * 500) + 100,
         completedAt: new Date()
       }
     });
 
     // If refunded
-    if (status === 'REFUNDED') {
+    if (status === PaymentStatus.REFUNDED) {
       await prisma.refund.create({
         data: {
           paymentId: payment.id,
@@ -110,7 +127,8 @@ async function main() {
     }
   }
 
-  console.log('Seeding complete. Use demo@payroute.com / password123 to login.');
+  console.log(`Seeding complete. Use ${email} / password123 to login.`);
+  console.log(`Demo API Key (save this): ${rawKey}`);
 }
 
 main()

@@ -1,63 +1,37 @@
 # PayRoute
 
-PayRoute is a production-style payment orchestration platform. It abstracts multiple payment gateways (providers) behind a unified API, offering intelligent routing, fallbacks, idempotency, and automated retries.
+PayRoute is a production-grade payment orchestration platform. It abstracts multiple payment gateways behind a unified API, offering intelligent routing, fallbacks, idempotency, and automated retries.
 
 ## Features
-- **Intelligent Routing**: Priority-based and health-aware payment routing.
-- **Resilience**: Automated retries and fallback to alternative providers when timeouts or 5xx errors occur.
-- **Idempotency**: Prevents duplicate payments using `Idempotency-Key`.
-- **Mock Providers**: Includes PayFast, StripeMock, and RazorpayMock simulations with realistic latency and error codes.
-- **Webhooks**: Provider-agnostic webhook normalization.
-- **Developer Sandbox**: Simulate various payment scenarios directly from the dashboard.
+- **Smart Provider Routing**: Priority-based and health-aware routing strategies.
+- **Resilience**: Automated retries with exponential backoff and circuit breakers protecting providers.
+- **Concurrency-Safe Idempotency**: Prevents duplicate payments using Redis locks and PostgreSQL constraints.
+- **Reconciliation**: Background workers to detect and correct uncertain `PROCESSING` payments.
+- **Webhooks**: Provider-agnostic webhook normalization, deduplication, and signature verification via background queues.
+- **Observability**: Prometheus metrics endpoint, Pino structured logging, and audit logs.
+- **Security**: Redis-backed rate limiting, Helmet, hashed API keys.
 
 ## Tech Stack
-- **Backend**: Node.js, Express, TypeScript, Prisma (SQLite for local dev).
+- **Backend**: Node.js, Express, TypeScript, Prisma, PostgreSQL, Redis, BullMQ.
 - **Frontend**: React, Vite, Tailwind CSS, Recharts.
 
 ## Architecture
 See `docs/architecture.md` for a detailed breakdown of the system.
 
 ## Local Setup
-1. Clone the repository.
-2. Install dependencies:
-   ```bash
-   cd server && npm install
-   cd ../client && npm install
-   ```
-3. Setup the database and seed it:
-   ```bash
-   cd server
-   npx prisma db push
-   npx tsx prisma/seed.ts
-   ```
-4. Start the backend:
-   ```bash
-   npm run dev
-   ```
-5. Start the frontend:
-   ```bash
-   cd ../client
-   npm run dev
-   ```
-6. Open `http://localhost:5173` and login with `demo@payroute.com` / `password123`.
+The entire application is completely containerized. All you need is **Docker Desktop** installed and running on your machine.
 
-## Docker Setup
-_Note: Use the included docker-compose.yml to run PostgreSQL if your environment supports Docker._
+1. Clone the repository and open your terminal.
+2. Run the full stack using Docker Compose:
+   ```bash
+   docker compose up -d --build
+   ```
+3. Docker will automatically:
+   - Start PostgreSQL and Redis.
+   - Build the backend and frontend.
+   - Run database migrations and populate seed data.
+4. Open `http://localhost:5173` in your browser.
+5. Login with `demo@payroute.com` and `password123`.
 
-## Example API Requests
-
-**Create Payment**
-```http
-POST /api/v1/payments
-Authorization: Bearer sk_test_...
-Idempotency-Key: req_12345
-
-{
-  "amount": 1499,
-  "currency": "USD",
-  "paymentMethod": {
-    "type": "card",
-    "token": "tok_test_success"
-  }
-}
-```
+## CI/CD
+GitHub Actions workflow validates linting, typescript compilation, and executes tests on PRs and pushes to main branch.

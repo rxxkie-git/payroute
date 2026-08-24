@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../config/prisma';
 import { BadRequestError, UnauthorizedError } from '../utils/errors';
 import crypto from 'crypto';
+import { Role, MerchantStatus } from '@prisma/client';
 
 export class AuthService {
   async registerUser(name: string, email: string, password: string) {
@@ -17,7 +18,9 @@ export class AuthService {
     // For simplicity, we create a Merchant record alongside the user automatically
     // In a real system, you might have separate registration for merchants
     
-    const apiKey = 'sk_test_' + crypto.randomBytes(24).toString('hex');
+    const rawApiKey = 'sk_test_' + crypto.randomBytes(24).toString('hex');
+    const keyHash = crypto.createHash('sha256').update(rawApiKey).digest('hex');
+    const hint = rawApiKey.substring(0, 12) + '...';
     const webhookSecret = 'whsec_' + crypto.randomBytes(24).toString('hex');
 
     const result = await prisma.$transaction(async (tx) => {
@@ -26,7 +29,7 @@ export class AuthService {
           name,
           email,
           passwordHash,
-          role: 'MERCHANT'
+          role: Role.MERCHANT
         }
       });
 
@@ -34,12 +37,20 @@ export class AuthService {
         data: {
           name: `${name}'s Business`,
           email,
-          apiKey,
-          webhookSecret
+          webhookSecret,
+          status: MerchantStatus.ACTIVE
         }
       });
 
-      return { user, merchant };
+      const apiKeyRecord = await tx.aPIKey.create({
+        data: {
+          merchantId: merchant.id,
+          keyHash,
+          hint
+        }
+      });
+
+      return { user, merchant, rawApiKey };
     });
 
     return {
@@ -47,7 +58,7 @@ export class AuthService {
       name: result.user.name,
       email: result.user.email,
       merchantId: result.merchant.id,
-      apiKey: result.merchant.apiKey
+      apiKey: result.rawApiKey
     };
   }
 

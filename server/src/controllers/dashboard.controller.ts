@@ -7,9 +7,10 @@ export class DashboardController {
     try {
       const merchantId = req.user?.merchantId;
 
+      const { PaymentStatus } = await import('@prisma/client');
       const totalPayments = await prisma.payment.count({ where: { merchantId } });
-      const successfulPayments = await prisma.payment.count({ where: { merchantId, status: 'SUCCESS' } });
-      const failedPayments = await prisma.payment.count({ where: { merchantId, status: { in: ['FAILED', 'DECLINED'] } } });
+      const successfulPayments = await prisma.payment.count({ where: { merchantId, status: PaymentStatus.SUCCESS } });
+      const failedPayments = await prisma.payment.count({ where: { merchantId, status: { in: [PaymentStatus.FAILED, PaymentStatus.DECLINED] } } });
       
       const successRate = totalPayments > 0 ? (successfulPayments / totalPayments) * 100 : 0;
 
@@ -21,7 +22,9 @@ export class DashboardController {
       });
 
       // provider health
-      const providers = await prisma.paymentProvider.findMany();
+      const { ProviderHealthService } = await import('../services/providerHealth.service');
+      const healthService = new ProviderHealthService();
+      const providers = await healthService.getHealthStatus();
 
       res.status(200).json({
         success: true,

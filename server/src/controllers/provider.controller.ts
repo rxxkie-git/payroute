@@ -5,9 +5,13 @@ import { AuthRequest } from '../middleware/auth.middleware';
 export class ProviderController {
   getProviders = async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
-      const providers = await prisma.paymentProvider.findMany({
-        orderBy: { priority: 'asc' }
-      });
+      const { ProviderHealthService } = await import('../services/providerHealth.service');
+      const healthService = new ProviderHealthService();
+      const providers = await healthService.getHealthStatus();
+      
+      // Sort by priority just in case
+      providers.sort((a, b) => a.priority - b.priority);
+
       res.status(200).json({ success: true, data: providers });
     } catch (error) {
       next(error);

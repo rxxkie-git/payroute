@@ -26,15 +26,15 @@ export class PaymentController {
         throw new BadRequestError('Amount and currency are required');
       }
 
-      const result = await this.orchestrator.processPayment(merchantId, payload, idempotencyKey);
+      const result: any = await this.orchestrator.processPayment(merchantId, payload, idempotencyKey);
       
       res.status(result.status === 'CREATED' ? 201 : 200).json({
-        success: result.status === 'SUCCESS',
-        paymentId: result.id,
+        success: result.success,
+        paymentId: result.paymentId,
         status: result.status,
-        provider: result.providerId,
+        provider: result.provider,
         failureReason: result.failureReason,
-        attempts: (result as any).attempts
+        attempts: result.attempts
       });
     } catch (error) {
       next(error);

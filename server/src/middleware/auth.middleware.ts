@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { UnauthorizedError } from '../utils/errors';
 import { prisma } from '../config/prisma';
+import crypto from 'crypto';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -36,17 +37,22 @@ export const authenticateAPIKey = async (req: AuthRequest, res: Response, next: 
 
   const apiKey = authHeader.split(' ')[1];
   try {
-    const merchant = await prisma.merchant.findUnique({ where: { apiKey } });
-    if (!merchant) {
+    const keyHash = crypto.createHash('sha256').update(apiKey).digest('hex');
+    const keyRecord = await prisma.aPIKey.findUnique({
+      where: { keyHash },
+      include: { merchant: true }
+    });
+
+    if (!keyRecord || keyRecord.revoked) {
       return next(new UnauthorizedError('Invalid API Key'));
     }
     
     // Attach minimal user info
     req.user = {
-      id: merchant.id,
-      email: merchant.email,
+      id: keyRecord.merchant.id,
+      email: keyRecord.merchant.email,
       role: 'MERCHANT',
-      merchantId: merchant.id
+      merchantId: keyRecord.merchant.id
     };
     next();
   } catch (error) {

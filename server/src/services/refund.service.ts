@@ -1,6 +1,7 @@
 import { prisma } from '../config/prisma';
 import { providerRegistry } from '../providers/MockProviders';
 import { BadRequestError } from '../utils/errors';
+import { PaymentStatus, RefundStatus } from '@prisma/client';
 
 export class RefundService {
   async processRefund(paymentId: string, amount: number, merchantId: string, reason?: string) {
@@ -10,11 +11,11 @@ export class RefundService {
     });
 
     if (!payment) throw new BadRequestError('Payment not found');
-    if (payment.status !== 'SUCCESS' && payment.status !== 'PARTIALLY_REFUNDED') {
+    if (payment.status !== PaymentStatus.SUCCESS && payment.status !== PaymentStatus.PARTIALLY_REFUNDED) {
       throw new BadRequestError('Payment is not in a refundable state');
     }
 
-    const totalRefunded = payment.refunds.reduce((acc, r) => acc + (r.status === 'SUCCESS' ? r.amount : 0), 0);
+    const totalRefunded = payment.refunds.reduce((acc, r) => acc + (r.status === RefundStatus.SUCCESS ? r.amount : 0), 0);
     if (totalRefunded + amount > payment.amount) {
       throw new BadRequestError('Refund amount exceeds remaining refundable amount');
     }
@@ -31,7 +32,7 @@ export class RefundService {
         paymentId: payment.id,
         amount,
         reason,
-        status: 'PENDING'
+        status: RefundStatus.PENDING
       }
     });
 
@@ -45,11 +46,11 @@ export class RefundService {
       if (response.success) {
         await prisma.refund.update({
           where: { id: refund.id },
-          data: { status: 'SUCCESS', providerRefundId: response.providerRefundId }
+          data: { status: RefundStatus.SUCCESS, providerRefundId: response.providerRefundId }
         });
 
         const newTotalRefunded = totalRefunded + amount;
-        const newStatus = newTotalRefunded === payment.amount ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
+        const newStatus = newTotalRefunded === payment.amount ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED;
 
         await prisma.payment.update({
           where: { id: payment.id },
@@ -60,14 +61,14 @@ export class RefundService {
       } else {
         await prisma.refund.update({
           where: { id: refund.id },
-          data: { status: 'FAILED' }
+          data: { status: RefundStatus.FAILED }
         });
         return { success: false, message: response.responseMessage };
       }
     } catch (error: any) {
       await prisma.refund.update({
         where: { id: refund.id },
-        data: { status: 'FAILED' }
+        data: { status: RefundStatus.FAILED }
       });
       return { success: false, message: error.message };
     }
